@@ -104,7 +104,40 @@ class Adopt(unittest.TestCase):
         for c in cmds:
             self.sh(sys.executable, *c.split()[1:])
         self.assertIn('python3 tod-src/tools/adopt.py', block)
+        self.assertIn('claude "Read tod/AGENTS.md', block)
         self.assertLessEqual(len([l for l in block.splitlines() if l.strip()]), 5)   # a quick start of five commands or fewer
+
+
+    def test_a_repo_with_its_own_claude_md_follows_the_quick_start(self):
+        """The usual Claude Code user: a CLAUDE.md already committed. adopt.py keeps it and appends the rule sections, and
+        the Quick start's restamp, commit and heal then pass, with the user's own lines still first."""
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.repo = os.path.realpath(os.path.join(tmp.name, 'app')); os.makedirs(self.repo)
+        self.sh('git', 'init', '-q', '-b', 'master')
+        self.sh('git', 'config', 'user.email', 'tod@example.invalid'); self.sh('git', 'config', 'user.name', 'Tod smoke')
+        self.sh('git', 'config', 'commit.gpgsign', 'false')
+        mine = '# My project\n\nUse tabs. Run make test before a commit.\n'
+        with open(os.path.join(self.repo, 'CLAUDE.md'), 'w') as f:
+            f.write(mine)
+        self.sh('git', 'add', '-A'); self.sh('git', 'commit', '-q', '-m', 'mine')
+        rc, out = self.sh(sys.executable, os.path.join(HOME, 'tools', 'adopt.py'), self.repo)
+        self.assertIn('merged CLAUDE.md: appended ## How to work, ## Helpers, ## Verification tiers', out)
+        with open(os.path.join(self.repo, 'CLAUDE.md')) as f:
+            md = f.read()
+        self.assertTrue(md.startswith(mine), md[:200])
+        with open(os.path.join(HOME, 'README.md'), encoding='utf-8') as f:
+            readme = f.read()
+        qs = readme[readme.index('## Quick start'):readme.index('## Three ideas')]
+        second = qs.split('```sh')[2].split('```')[0]                                 # restamp, then the commit
+        for line in [l.strip() for l in second.splitlines() if l.strip()]:
+            for part in line.split(' && '):
+                cmd = part.replace('"Adopt Tod"', 'Adopt-Tod').split()
+                self.sh(sys.executable if cmd[0] == 'python3' else cmd[0], *cmd[1:])
+        self.assertEqual(self.sh('git', 'status', '--porcelain')[1].strip(), '')
+        rc, out = self.sh(sys.executable, 'tod/tools/harness/hlog.py', 'heal')
+        self.assertIn('heal: self-test ok', out)
+        rc, out = self.sh(sys.executable, 'tod/tools/harness/selftest.py')
+        self.assertIn('ok   CLAUDE.md', out); self.assertIn('selftest: ok', out)
 
 
 if __name__ == '__main__':

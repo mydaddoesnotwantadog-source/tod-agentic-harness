@@ -364,6 +364,13 @@ def brief_unready(f, ref=WORKING_REF):
     return None
 
 
+def placeholder_text(f, ref):
+    """The brief as pushed on `ref` ('' when git can't read it: --start's own checks report that)."""
+    import subprocess
+    p = subprocess.run(['git', '-C', REPO, 'show', f'{ref}:' + os.path.relpath(f, REPO).replace(os.sep, '/')], capture_output=True, text=True)
+    return '' if p.returncode else p.stdout
+
+
 def start_prompt(name, parent, f, commit=None):
     rel = os.path.relpath(f, REPO)
     at = commit or '<the commit that adds this brief: `brief.py ' + name + ' --start` prints this prompt with it, once the brief is pushed>'
@@ -408,6 +415,8 @@ def main(argv=None):
     ap.add_argument('--free', nargs='?', type=int, const=5, metavar='N', help='print the next N free switch keys (default 5), reserving nothing')
     ap.add_argument('--start', action='store_true', help='print the start prompt for the new session, with the brief\'s commit on the working branch (BRIEF_REF) from git')
     a = ap.parse_args(argv)
+    # A refusal is one line: the reason, without argparse's usage block (a usage mistake above still prints it).
+    ap.error = lambda msg: ap.exit(2, f'{ap.prog}: {msg}\n')
     if a.start:
         if not a.name or not re.fullmatch(NAME, a.name):
             ap.error(f'--start needs the helper\'s name, <Job>{SUFFIX}')
@@ -421,6 +430,9 @@ def main(argv=None):
         bad = None if a.force else brief_unready(f, os.environ.get('BRIEF_REF') or WORKING_REF)
         if bad:
             ap.error(bad + ' (--force skips this check, for a brief that only mentions such a path)')
+        if PLACEHOLDER_PARENT in placeholder_text(f, os.environ.get('BRIEF_REF') or WORKING_REF):
+            ap.error(f'the brief on {WORKING_REF} still says {PLACEHOLDER_PARENT}: write it again with --parent <session id> '
+                     '--force (or put the id in by hand), commit and push, then --start')
         parent = a.parent or parent_from_handoff()
         if parent == PLACEHOLDER_PARENT:
             ap.error(f'no coordinating session id: pass --parent <session id>, or write it as one line in {CFG.rel("session_file")}')
@@ -493,6 +505,9 @@ def main(argv=None):
         fh.write(text)
     print(f'wrote {os.path.relpath(f, REPO)}' + (f'; reserved switch key(s) {", ".join(keys)} in '
                                                   f'{os.path.relpath(RESERVED(), REPO)}' if keys else ''))
+    if a.parent == PLACEHOLDER_PARENT:
+        print(f'NOTE: no coordinating session id (--parent, or one line in {CFG.rel("session_file")}): the brief says '
+              f'{PLACEHOLDER_PARENT}; replace it before pushing, or --start refuses')
     print('fill every "TOD:" line, commit and push the brief (and the reservation file), then pass the start prompt that '
           f'`brief.py {a.name} --start` prints (with the brief\'s commit from git) to the new session; its shape:')
     print()

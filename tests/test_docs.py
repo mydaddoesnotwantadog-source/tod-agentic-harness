@@ -79,7 +79,7 @@ class Docs(unittest.TestCase):
         file carry that pattern (a case study that names its origin)."""
         src = os.environ.get('TOD_SCRUB_FILE')
         if not src:
-            self.skipTest('TOD_SCRUB_FILE is not set')
+            self.skipTest('maintainers only: set TOD_SCRUB_FILE to a private word list to run it')
         words, allow = [], {}
         for line in read(src).splitlines():
             line = line.strip()
@@ -121,6 +121,27 @@ class Docs(unittest.TestCase):
         for p in files(('.svg',)):
             xml.dom.minidom.parse(p)
             self.assertNotRegex(read(p), r'<script|href="https?:|url\(https?:|<image')
+
+
+    def test_each_section_pointer_in_the_tools_names_a_heading_in_its_template(self):
+        """A tool's `(CLAUDE.md, X)` or `(TOD.md, X)` names a `## X` heading or a `**X` bold lead in templates/ (a stranger
+        once looked up "CLAUDE.md, Keep the lanes full": it is in TOD.md). Adjacent string literals are joined first."""
+        heads = {}
+        for name in ('CLAUDE.md', 'TOD.md'):
+            t = read(os.path.join(HOME, 'templates', name))
+            heads[name] = [h.strip().lower() for h in re.findall(r'(?m)^##+ (.+)$', t) + re.findall(r'\*\*([^*]+)', t)]
+        bad, seen = [], 0
+        for p in files(('.py',)):
+            if os.sep + 'tests' + os.sep in p:
+                continue
+            src = re.sub(r"""['"]\s*\n\s*f?['"]""", '', read(p))
+            for m in re.finditer(r'\b(CLAUDE|TOD)\.md, ([A-Z][^:;),\n]*)', src):
+                name, want = m.group(1) + '.md', m.group(2).strip().lower()
+                seen += 1
+                if not any(h.startswith(want) for h in heads[name]):
+                    bad.append(f'{os.path.relpath(p, HOME)}: ({name}, {m.group(2).strip()})')
+        self.assertGreater(seen, 5)
+        self.assertEqual(bad, [])
 
 
 if __name__ == '__main__':

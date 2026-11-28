@@ -1,4 +1,4 @@
-<!-- Template: what binds every session, the coordinator and each helper. Fill each <PROJECT: …> slot; values the
+<!-- Template: what binds every session, the coordinator and each helper. Fill each PROJECT slot; values the
      tools read live in tod.config.json (docs/config.md). The coordinator's own rules are in TOD.md.
      Tool paths are written <tod>/…: the folder this export was copied to. -->
 

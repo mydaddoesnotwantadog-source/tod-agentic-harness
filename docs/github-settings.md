@@ -1,6 +1,7 @@
 # GitHub settings
 
-Values to paste into the repository's settings by hand. No tool in this repository sets them.
+For this repository's maintainers: the values pasted into its GitHub settings, and how it was published. No tool sets
+them, and `adopt.py` does not copy this file into an adopted repository.
 
 ## About: description
 
@@ -112,13 +113,3 @@ first: the copy takes what is committed, not the working tree.
 
 6. **Push to a new, empty private repository first,** read it there (files, the commit's author, the README as GitHub
    renders it), then make it public in Settings, General, Danger zone.
-
-## Going public: checklist
-
-- [ ] Publish as above: one commit, the public identity, pushed to a private repository and read there first.
-- [ ] Settings, Code security: enable private vulnerability reporting (`SECURITY.md` points to it).
-- [ ] Settings, Actions: allow Actions, so `.github/workflows/ci.yml` runs on Linux and macOS; check the first run is
-      green.
-- [ ] Tag it `v0.1.0` and create a release from the `CHANGELOG.md` entry.
-- [ ] Description, topics and social preview as above.
-- [ ] Settings, General, Features: turn on Issues (the templates are in `.github/ISSUE_TEMPLATE/`).

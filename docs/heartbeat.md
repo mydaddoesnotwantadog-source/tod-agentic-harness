@@ -3,7 +3,7 @@
 What the coordinating session does at every wake-up: the heartbeat's own firing, a helper's message, a finished job.
 The heartbeat is a scheduled task (cloud sessions) or `/loop` or a cron entry (local CLI) that sends the prompt in
 `templates/heartbeat-prompt.md` into the coordinating session; its schedule is `heartbeat.cron` in tod.config.json
-(playbook §4, Running sessions).
+(playbook §4, Running sessions). `<tod>` below is your Tod folder: `tod` unless adopt.py ran with `--dir`.
 
 ## The lane check
 

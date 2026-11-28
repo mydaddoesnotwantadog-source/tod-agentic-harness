@@ -3,8 +3,15 @@
 Working on this repository: see [Working on Tod itself](#working-on-tod-itself). Asked to adopt Tod in another
 repository: follow steps 1–7.
 
-If this file sits in `tod/` of an adopted repository, Tod is already adopted: see `CLAUDE.md` and `TOD.md` at the
-repository root, and [Upgrading Tod](#upgrading-tod) to take a newer release.
+If this file sits in `tod/` of a repository, step 1 is done. Check whether the rest is:
+
+```sh
+git log --oneline -1 -- tod.config.json      # empty: the adoption is not committed yet
+grep -n '<PROJECT:' CLAUDE.md TOD.md         # any line: a slot is still open
+```
+
+If either prints what its comment says, continue at step 2. Otherwise Tod is adopted: see `CLAUDE.md` and `TOD.md` at
+the repository root, and [Upgrading Tod](#upgrading-tod) to take a newer release.
 
 Follow the steps in order. Where a step needs a fact about the project, ask the human; never guess one.
 
@@ -24,20 +31,21 @@ python3 tools/adopt.py <repo>              # options: --dir <folder> (default to
 
 It overwrites nothing. A file that already exists is kept and reported as `kept`. It:
 
-1. copies this folder to `<repo>/tod/` (not `.git`, `.github` or caches);
+1. copies this folder to `<repo>/tod/` (not `.git`, `.github`, caches or the maintainers' publishing notes);
 2. writes `tod.config.json` from `tod.config.example.json`, with `working_branch` and `ship_branch` set to the
    repository's default branch, and prints what it chose;
 3. writes `CLAUDE.md` (rules for every session) and `TOD.md` (the coordinating session's own rules) from `templates/`.
-   When the repository already has a `CLAUDE.md`, it keeps it and prints the sections to merge in from
-   `tod/templates/CLAUDE.md`: `## How to work`, `## Helpers` and `## Verification tiers`. Merge them before step 5:
-   `selftest.py` fails without them;
+   When the repository already has a `CLAUDE.md`, it keeps every line of it and appends the sections it lacks of
+   `## How to work`, `## Helpers` and `## Verification tiers` from `tod/templates/CLAUDE.md` (`merged` in its output):
+   fill their slots in step 3, and move them where they read best;
 4. writes the handoff (`.scratch/HANDOFF.md`), the tripwire log, the ledger, the owner-questions file and the standing
    gate brief (`.scratch/tod/gate-standing.md`, from `templates/briefs/gate.md`);
 5. adds `merge=union` lines for the two append-only logs to `.gitattributes`;
 6. sets `git config core.hooksPath tod/tools/hooks`. When the repository already has active hooks in `.git/hooks` or
    a `core.hooksPath`, it installs nothing and prints how to call `tod/tools/hooks/pre-commit` from the existing hook:
    do that before step 5;
-7. logs the adoption in the harness change log, so the hook lets the adopting commit through.
+7. logs the adoption in the harness change log and stages the log (`.scratch/tod/harness-log.jsonl`), so the hook
+   lets the adopting commit through.
 
 `core.hooksPath` is per checkout: run `git config core.hooksPath tod/tools/hooks` again in each clone and worktree.
 
@@ -47,7 +55,8 @@ Every key and its default: [docs/config.md](docs/config.md). Set these first:
 
 - `app_files`: what ships to users (folders end in `/`, or globs). `tier.py`, the seam check and the merge check read it.
 - `working_branch`, `ship_branch`, `side_branch_prefix`: where docs live, where a push ships, the helpers' branches.
-  Check the branches adopt.py chose.
+  adopt.py sets both to the default branch. When a push to the ship branch deploys, ask the human for a separate
+  working branch (briefs, the handoff and docs go there), create it and push it.
 - `commands`: `install`, `test`, then `e2e`, `compare`, `compare_quick`, `ship` as the project has them. Leave a slot
   empty rather than inventing a command.
 - `lockfile` and `version`: set to `null` when the project has no `package-lock.json` or no `package.json` version.
@@ -90,10 +99,15 @@ Add those paths only (adopt.py prints the same line), never `git add -A`: it wou
 `.env` or build output. The hook must pass. If it refuses, read its message and fix the cause. Never use
 `--no-verify`.
 
+If the adoption was committed before steps 2 to 4, the hook refuses the commit of those edits until they are logged.
+`tod.config.json` is core, so the human's go-ahead goes in the entry:
+`python3 tod/tools/harness/hlog.py begin "Fill the project values" CLAUDE.md TOD.md tod.config.json --owner "<their words>"`.
+
 ## 6. Check it works
 
 ```sh
 python3 tod/tools/harness/selftest.py      # config, syntax, lanes, hook, CLAUDE.md, the tools' tests; ends "selftest: ok"
+python3 tod/tools/harness/hlog.py heal     # records the first good state (and commits the log)
 python3 tod/tools/tod/lanes.py             # the first lane check
 ```
 
@@ -169,7 +183,8 @@ so the human gives the go-ahead while watching.
 - Change any other harness path (CLAUDE.md, TOD.md, Tod's folder) without first running
   `python3 tod/tools/harness/hlog.py begin "why" <paths>`.
 - Run a second vendor's model CLI unattended. Write the prompt to a file for a person to paste.
-- Push to the ship branch unless the human asked for a ship.
+- Push to the ship branch unless the human asked for a ship. The one exception: when `working_branch` is the ship
+  branch, briefs, the handoff and docs go there too.
 - Force push or rewrite history.
 
 ## Check your work
@@ -192,6 +207,7 @@ In a clone of this repository:
 python3 -m unittest discover -s tests -p 'test_*.py'    # the tools
 node --test tests/*.test.mjs                            # the examples
 python3 -m unittest discover -s tests -p 'smoke_*.py'   # adopt into an empty repository, run every tool
+python3 tools/harness/selftest.py                       # the harness checks itself
 ```
 
 Log a harness change before making it: `python3 tools/harness/hlog.py begin "why" <paths>`, with

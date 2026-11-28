@@ -51,7 +51,7 @@ class Brief(unittest.TestCase):
         self.assertNotEqual(self.r.tool('brief.py', 'OneTod', '--kind', 'builder', '--base', 'origin/main')[0], 0)   # no overwrite
 
     def test_the_start_prompt_has_one_wording_for_waiting(self):
-        self.r.tool('brief.py', 'DocTod', '--kind', 'docs')
+        self.r.tool('brief.py', 'DocTod', '--kind', 'docs', '--parent', 'session_ABCDEFGHIJKLMNOPQRSTUVWX')
         self.r.write('.scratch/tod/doctod-brief.md', self.r.read('.scratch/tod/doctod-brief.md').replace('TOD:', 'Done:'))
         self.r.commit('filled', push=True)
         rc, out = self.r.tool('brief.py', 'DocTod', '--start')
@@ -60,6 +60,7 @@ class Brief(unittest.TestCase):
         self.assertIn('poll for `^RC `', out); self.assertNotIn('foreground', out); self.assertIn('session_ABCDEFGHIJKLMNOPQRSTUVWX', out)
 
     def test_start_needs_a_pushed_filled_brief(self):
+        self.r.write('.scratch/tod/tod-session.txt', 'session_ABCDEFGHIJKLMNOPQRSTUVWX\n')
         self.r.tool('brief.py', 'DocTod', '--kind', 'docs')
         self.assertNotEqual(self.r.tool('brief.py', 'DocTod', '--start')[0], 0)            # not pushed
         self.r.commit('brief', push=True)
@@ -67,9 +68,18 @@ class Brief(unittest.TestCase):
         self.assertNotEqual(rc, 0); self.assertIn('unfilled', out)                          # TOD: lines left
         self.r.write('.scratch/tod/doctod-brief.md', self.r.read('.scratch/tod/doctod-brief.md').replace('TOD:', 'Done:'))
         h = self.r.commit('filled', push=True)
-        self.r.write('.scratch/tod/tod-session.txt', 'session_ABCDEFGHIJKLMNOPQRSTUVWX\n')
         rc, out = self.r.tool('brief.py', 'DocTod', '--start')
         self.assertEqual(rc, 0, out); self.assertIn(f'commit {h[:7]}', out); self.assertIn('origin/main', out)
+
+    def test_start_refuses_a_brief_written_without_the_session_id(self):
+        rc, out = self.r.tool('brief.py', 'DocTod', '--kind', 'docs')                     # no --parent, no session file
+        self.assertEqual(rc, 0, out); self.assertIn('NOTE: no coordinating session id', out)
+        self.r.write('.scratch/tod/doctod-brief.md', self.r.read('.scratch/tod/doctod-brief.md').replace('TOD:', 'Done:'))
+        self.r.commit('filled', push=True)
+        self.r.write('.scratch/tod/tod-session.txt', 'session_ABCDEFGHIJKLMNOPQRSTUVWX\n')   # the id found only after the brief was pushed
+        rc, out = self.r.tool('brief.py', 'DocTod', '--start')
+        self.assertNotEqual(rc, 0); self.assertIn("still says <the coordinating session's id>", out)
+        self.assertNotIn('usage:', out)                                                     # the reason alone, no usage block
 
     def test_project_wording_comes_from_the_config(self):
         cfg = dict(util.CONFIG, brief={'second_vendor_cli': 'othercli', 'checks': {'builder': ['Run the widget check.']}})

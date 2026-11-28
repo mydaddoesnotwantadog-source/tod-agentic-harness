@@ -35,23 +35,27 @@ Code's Workflow tool.
 ```sh
 git clone https://github.com/mydaddoesnotwantadog-source/tod-agentic-harness tod-src
 python3 tod-src/tools/adopt.py your-repo && cd your-repo
-git add tod tod.config.json CLAUDE.md TOD.md .scratch .gitattributes && git commit -m "Adopt Tod"
-python3 tod/tools/harness/selftest.py
+claude "Read tod/AGENTS.md and finish adopting Tod in this repository"
+python3 tod/tools/harness/hlog.py heal
 python3 tod/tools/tod/lanes.py
 ```
 
-`adopt.py` copies Tod into `your-repo/tod/`, writes the config, the two instruction files and the handoff beside it,
-and prints the commit to make. The commit names its paths, so nothing else in your tree goes with it. `selftest.py`
-says whether the harness works; `lanes.py` is the lane check: what is running, stalled or owed.
+`adopt.py` copies Tod into `your-repo/tod/` and writes the config, the two instruction files and the handoff beside
+it. It overwrites nothing: when `CLAUDE.md` already exists, it keeps your text and appends the three rule sections it
+lacks (`## How to work`, `## Helpers`, `## Verification tiers`).
 
-Then ask Claude Code to finish the adoption:
+Claude Code then follows [AGENTS.md](AGENTS.md) steps 2 to 5: it sets your project's values in `tod.config.json`
+([every key](docs/config.md)), asks you for each `<PROJECT: ...>` slot in `CLAUDE.md` and `TOD.md`, rewrites the
+handoff, and ends with the adopting commit. To fill the values yourself instead, finish with the same two lines:
 
 ```sh
-claude "Read tod/AGENTS.md and adopt Tod in this repository; ask me for each <PROJECT:> slot"
+python3 tod/tools/adopt.py . --restamp
+git add tod tod.config.json CLAUDE.md TOD.md .scratch .gitattributes && git commit -m "Adopt Tod"
 ```
 
-It sets your project's values in `tod.config.json` ([every key](docs/config.md)) and fills the `<PROJECT: ...>`
-slots in `CLAUDE.md` and `TOD.md`.
+The commit names its paths, so nothing else in your tree goes with it. `heal` runs the self-test (`selftest.py`: does
+the harness work here?) and records the first good state; `lanes.py` is the lane check: what is running, stalled or
+owed.
 
 <p align="center">
   <img src="assets/compare.svg" alt="A real run of the toy comparison: 4 cases, 3 differ, each explained by a switch, 0 unexplained" width="714">
@@ -219,6 +223,7 @@ other stacks get the path-level triggers.
 python3 -m unittest discover -s tests -p 'test_*.py'    # the tools
 node --test tests/*.test.mjs                            # the examples
 python3 -m unittest discover -s tests -p 'smoke_*.py'   # adopt, run each tool
+python3 tools/harness/selftest.py                       # the harness checks itself
 ```
 
 Tested on Linux and macOS in CI; Windows needs Git Bash for the hook.

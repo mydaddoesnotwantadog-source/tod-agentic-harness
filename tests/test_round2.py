@@ -71,12 +71,26 @@ class Adopt(unittest.TestCase):
         st = subprocess.run([sys.executable, 'tod/tools/harness/selftest.py'], cwd=r.d, capture_output=True, text=True, env=dict(env, TOD_SELFTEST='1'))
         self.assertIn('ok   hook', st.stdout)
 
-    def test_an_existing_claude_md_is_kept_and_the_sections_to_merge_are_named(self):
+    def test_an_existing_claude_md_keeps_its_text_and_gets_the_missing_sections_appended(self):
         r = self.repo(remote=False)
         r.write('CLAUDE.md', '# Mine\n\n## How to work\n\nMy way.\n'); r.commit('mine')
         rc, out = adopt(r)
-        self.assertEqual(r.read('CLAUDE.md'), '# Mine\n\n## How to work\n\nMy way.\n')
-        self.assertIn('MERGE BY HAND: CLAUDE.md lacks ## Helpers, ## Verification tiers', out)
+        md = r.read('CLAUDE.md')
+        self.assertTrue(md.startswith('# Mine\n\n## How to work\n\nMy way.\n\n## Helpers\n'), md[:120])   # every line kept, appended after
+        self.assertEqual(md.count('## How to work'), 1)                                      # a section it has is not added again
+        self.assertIn('## Verification tiers', md); self.assertNotIn('## Issue tracker', md)  # only the rule sections
+        self.assertNotIn('<tod>', md)
+        self.assertIn('merged CLAUDE.md: appended ## Helpers, ## Verification tiers', out)
+        self.assertEqual(adopt(r)[1].count('merged'), 0)                                      # a second run adds nothing
+
+    def test_a_required_section_the_template_lacks_is_named_not_claimed_merged(self):
+        r = self.repo(remote=False)
+        r.write('CLAUDE.md', '# Mine\n'); r.write('tod.config.json', json.dumps({'claude_md_sections': ['## Helpers', '## House rules']}))
+        r.commit('mine')
+        rc, out = adopt(r)
+        self.assertIn('merged CLAUDE.md: appended ## Helpers from', out)
+        self.assertIn('MERGE BY HAND: CLAUDE.md lacks ## House rules', out)
+        self.assertNotIn('## House rules', r.read('CLAUDE.md'))
 
     def test_a_second_run_writes_and_logs_nothing_and_restamp_only_restamps(self):
         r = self.repo()

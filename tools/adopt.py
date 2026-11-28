@@ -5,11 +5,12 @@
     python3 tools/adopt.py <repo> --restamp      rewrite the handoff's Last updated and Production lines from the clock
                                                  and git (the hook refuses a stamp over 20 minutes old), and nothing else
 
-  1. copies this folder to <repo>/<dir>/ (not .git, .github or caches);
+  1. copies this folder to <repo>/<dir>/ (not .git, .github, caches or its own publishing notes, docs/github-settings.md);
   2. writes <repo>/tod.config.json from tod.config.example.json, when there is none, with the working and ship branches
      set to the repository's default branch;
   3. writes <repo>/CLAUDE.md (what binds every session) and <repo>/TOD.md (the coordinating session's own rules) from the
-     templates, when there are none; a CLAUDE.md already there is kept, and the sections to merge by hand are named;
+     templates, when there are none; a CLAUDE.md already there keeps all its text, and the rule sections it lacks
+     (claude_md_sections) are appended from the template;
   4. writes the handoff from templates/HANDOFF.md (stamped with the clock; the Production line from the ship branch's
      head and version when it resolves), the standing gate brief, the tripwire log, the ledger and the owner-questions
      file, when there are none;
@@ -23,6 +24,7 @@ import argparse, json, os, re, shutil, subprocess, sys, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = {'.git', '.github', '__pycache__', 'node_modules', '.scratch'}
+OWN = {os.path.join('docs', 'github-settings.md')}   # this repository's own publishing notes: no part of an adoption
 
 
 def git(repo, *a):
@@ -70,6 +72,12 @@ def stamp(hand, cfg, repo):
     return hand
 
 
+def sections(text, heads):
+    """Each `## ` section of `text` named in `heads`, up to the next `## ` heading, in the template's order."""
+    parts = re.split(r'(?m)^(?=## )', text)
+    return ''.join(p.rstrip('\n') + '\n\n' for p in parts if p.split('\n', 1)[0].strip() in heads).rstrip('\n') + '\n'
+
+
 def active_hooks(repo):
     d = git(repo, 'rev-parse', '--git-path', 'hooks')
     d = os.path.join(repo, d) if d and not os.path.isabs(d) else d
@@ -111,7 +119,8 @@ def main(argv=None):
     if os.path.exists(dest):
         done.append(f'kept   {d}/ (already there; to take a newer Tod see {d}/AGENTS.md, Upgrading Tod)')
     else:
-        shutil.copytree(HOME, dest, ignore=lambda _d, names: [n for n in names if n in SKIP or n.endswith('.pyc')])
+        shutil.copytree(HOME, dest, ignore=lambda _d, names: [n for n in names if n in SKIP or n.endswith('.pyc')
+                                                         or os.path.relpath(os.path.join(_d, n), HOME) in OWN])
         done.append(f'copied Tod to {d}/')
         wrote = True
     read = lambda rel: open(os.path.join(HOME, rel), encoding='utf-8').read()
@@ -129,8 +138,18 @@ def main(argv=None):
             have = f.read()
         missing = [h for h in cfg['claude_md_sections'] if h not in have]
         if missing:
-            done.append(f'       MERGE BY HAND: {cfg["claude_md"]} lacks {", ".join(missing)}: copy those sections from '
-                        f'{d}/templates/CLAUDE.md (selftest.py requires them)')
+            tpl = fill(read('templates/CLAUDE.md'))
+            found = [h for h in missing if re.search(r'(?m)^' + re.escape(h) + r'\s*$', tpl)]
+            if found:
+                with open(os.path.join(repo, cfg['claude_md']), 'a', encoding='utf-8') as f:
+                    f.write(('' if have.endswith('\n') else '\n') + '\n' + sections(tpl, found))
+                done.append(f'merged {cfg["claude_md"]}: appended {", ".join(found)} from {d}/templates/CLAUDE.md '
+                            '(nothing of yours changed; fill their <PROJECT: ...> slots)')
+                wrote = True
+            rest = [h for h in missing if h not in found]
+            if rest:   # a claude_md_sections entry the template has no section for
+                done.append(f'       MERGE BY HAND: {cfg["claude_md"]} lacks {", ".join(rest)}, which {d}/templates/CLAUDE.md '
+                            'does not hold: write those sections (selftest.py requires them)')
     else:
         wrote = True
     wrote |= write_new(os.path.join(repo, cfg['tod_md']), fill(read('templates/TOD.md')), done, repo)
@@ -167,22 +186,23 @@ def main(argv=None):
     if wrote:
         r = subprocess.run([sys.executable, os.path.join(dest, 'tools', 'harness', 'hlog.py'), 'begin', 'Adopt Tod', *paths,
                             '--owner', 'adopt.py, run by hand'], capture_output=True, text=True, env={**os.environ, 'TOD_REPO': repo})
-        done.append('logged the adoption in the harness change log' if r.returncode == 0 else f'LOG FAILED: {(r.stdout + r.stderr).strip()[-200:]}')
+        staged = 'not staged' not in r.stdout
+        done.append((f'logged the adoption in the harness change log (staged {cfg.rel("harness_log")})' if staged else
+                     'logged the adoption in the harness change log') if r.returncode == 0 else f'LOG FAILED: {(r.stdout + r.stderr).strip()[-200:]}')
     else:
         done.append('nothing new was written: no change-log entry')
     print('\n'.join(done))
     add = ' '.join(dict.fromkeys(paths + [cfg['scratch'].split('/')[0], '.gitattributes']))
     print(f'''
-Commit it (explicit paths; the hook checks the handoff and the change log):
-  git add {add} && git commit -m "Adopt Tod"
-If that is more than 20 minutes from now, first: python3 {d}/tools/adopt.py . --restamp
-
-Then, by hand:
-  1. tod.config.json: app_files, commands (docs/config.md); `python3 {d}/tools/harness/todconfig.py --check`
-  2. {cfg["claude_md"]} and {cfg["tod_md"]}: fill each <PROJECT: ...> slot
-  3. {cfg["handoff"]}: rewrite it from the real state (the hook checks it against git and the clock at each commit)
-  4. `python3 {d}/tools/harness/selftest.py` and `python3 {d}/tools/tod/lanes.py`
-  5. the first harness change after that: `python3 {d}/tools/harness/hlog.py begin "why" <paths>` before making it''')
+Next (the same order as {d}/AGENTS.md, steps 2 to 6):
+  1. fill the project values: tod.config.json (app_files, commands: {d}/docs/config.md), then
+     `python3 {d}/tools/harness/todconfig.py --check`; each <PROJECT: ...> slot in {cfg["claude_md"]} and {cfg["tod_md"]};
+     {cfg["handoff"]} from the real state. Or ask Claude Code: claude "Read {d}/AGENTS.md and finish adopting Tod here"
+  2. restamp, then commit with these paths only (the hook checks the handoff's stamp and the change log):
+       python3 {d}/tools/adopt.py . --restamp
+       git add {add} && git commit -m "Adopt Tod"
+  3. python3 {d}/tools/harness/selftest.py && python3 {d}/tools/harness/hlog.py heal && python3 {d}/tools/tod/lanes.py
+  Later harness changes: `python3 {d}/tools/harness/hlog.py begin "why" <paths>` before making each.''')
     return 0
 
 

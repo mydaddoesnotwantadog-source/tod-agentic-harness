@@ -1,4 +1,4 @@
-<!-- Template: the coordinating session's own rules. Fill each <PROJECT: …> slot. Helpers do not read this file;
+<!-- Template: the coordinating session's own rules. Fill each PROJECT slot. Helpers do not read this file;
      what binds them is in CLAUDE.md. Tool paths are written <tod>/…: the folder this export was copied to. -->
 
 # Tod: the coordinator's rules
@@ -21,7 +21,7 @@ Read by the coordinating session (Tod) at start and after each compaction, after
 - **Run independent work in parallel;** never two heavy rigs at once on one machine.
 - **What Tod writes is true when written.** State files are rewritten from the current state, never patched, and checked against git at commit (`git config core.hooksPath <tod>/tools/hooks`).
 - **Every owner correction gets a class sweep** in the same turn: every place the same mistake can hide, checked and fixed.
-- **After every step and every mistake,** add a retro line to `<tod>/docs/playbook.md` and fix the rule, template or check that let it happen. Prefer a mechanism to a sentence.
+- **After every step and every mistake,** add a dated retro line to `.scratch/tod/retro.md` (config `scratch`; never a file every session reads, nor Tod's folder) and fix the rule, template or check that let it happen. Prefer a mechanism to a sentence.
 - **No timelines.** No ETAs, countdowns or deadlines in pages, plans or reports. Progress is roadmap steps done. Agent time boxes stay, as stop rules.
 - **Report cost and context.** `get_session`'s `usage.cost_usd` at the start and end of each task, track or ship; report the difference. A helper's cost is read from its session: reports carry none. Check your own context at boundaries.
 

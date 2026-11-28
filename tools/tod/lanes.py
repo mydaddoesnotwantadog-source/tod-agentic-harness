@@ -18,7 +18,7 @@ Prints, in one screen:
   - the child sessions named in the lane table, for Tod to poll with get_session (a script can't); TIER BELOW DIFF for a
     helper whose brief's tier misses a trigger its diff hits (tier.py), and BRIEF WITHOUT TRIPWIRE;
   - the newest tripwire run, and SEAM for a release whose side-by-side builder branches meet in one app file with
-    no run covering it (Tod's ship tripwire runs only there: CLAUDE.md, Red team);
+    no run covering it (Tod's ship tripwire runs only there: TOD.md, Red team);
   - a stale line when an overview page (config `overview`) no longer matches the playbook: its footer's
     "Matches playbook: <hash>" is a hash of the playbook's headings and its retro-log line count.
 Then the questions Tod answers before ending a turn.
@@ -122,9 +122,10 @@ def disk():
         return
     used = usedb / (usedb + free) if usedb + free else 0  # as df's Use%: the session's allowance is used plus available, not the volume
     if used > 0.8 or free < 5 * 2**30:
+        # Generic wording: the origin project's cleanup (review extractions in the scratch folders) means nothing elsewhere.
         tmp = os.environ.get('CLAUDE_CODE_TMPDIR') or tempfile.gettempdir()
-        print(f'== DISK {used:.0%} used, {free / 2**30:.1f} GB free: delete review extractions untouched for 6 h first '
-              f'(find {tmp} and the scratchpad, -maxdepth 1 -type d -mmin +360, keeping page sources such as live/), then old worktrees')
+        print(f'== DISK {used:.0%} used, {free / 2**30:.1f} GB free: remove worktrees of merged branches (git worktree list), '
+              f'then helper scratch folders untouched for 6 hours (in {tmp})')
 
 
 def deps():
@@ -273,6 +274,8 @@ def handoff(path):
     block, warn = handoff_truth(s)
     for line in block + warn:
         print(f'== HANDOFF CHECK: {line}')
+    if any(l.startswith('Production says') for l in block):
+        print(f'  fix: python3 {CFG.inst("tools/adopt.py")} . --restamp rewrites that line from the ship branch')
     BUSY['handoff_read'] = True
     print(f'== lanes ({os.path.relpath(path, REPO)})')
     table = re.search(r'\n(\| (?:Lane|Child) .*?)\n\n', s, re.S)
@@ -305,7 +308,7 @@ def handoff(path):
         # So no todo step is not by itself a reason to start option prep.
         print(f'== IDLE LANES: {BUILDERS - len(busy)} of {BUILDERS} builder lanes free and no todo step: start a real fix, a bug, '
               'or work the owner asked for; NOT more options, measures or polish for an open owner question, and no review or '
-              'gate for a release of switches waiting on an answer (pause those until they answer; CLAUDE.md, '
+              'gate for a release of switches waiting on an answer (pause those until they answer; TOD.md, '
               'Keep the lanes full); an empty lane is fine when that is all that is ready')
     # The roadmap covers the whole plan (the owner's rule, 2026-11-13): a builder at work with no step naming it (`who`) is
     # a track missing from it (2026-11-14: four tracks were never added).
@@ -496,7 +499,8 @@ def harness():
     good = [e for e in log if e.get('kind') == 'good']
     since = [e for e in log if e.get('kind') == 'begin' and (not good or e.get('t', '') > good[-1].get('t', ''))]
     print(f"== harness: last good {good[-1].get('t', '')[11:16] or '?' if good else 'never'}; {len(since)} change(s) since"
-          + (f" (newest: {since[-1]['why'][:70]})" if since else '') + f'; heartbeat: python3 {CFG.inst("tools/harness/hlog.py")} heal first')
+          + (f" (newest: {since[-1]['why'][:70]})" if since else '') + f'; heartbeat: python3 {CFG.inst("tools/harness/hlog.py")} heal first'
+          + ('' if good else ' (heal has never run here: it records the first good state)'))
     # A key written twice in the switch registry: JS keeps the later one, so the earlier switch silently stops
     # existing (2026-11-17: one helper's key hid another's).
     registry = CFG['tier']['registry']
@@ -542,7 +546,7 @@ def merged_app_files(first, merge):
 
 
 def seams(prev, ship):
-    """A release's seams (CLAUDE.md, Red team; the owner's audit, 2026-11-19): two builder branches merged on the ship branch's line
+    """A release's seams (TOD.md, Red team; the owner's audit, 2026-11-19): two builder branches merged on the ship branch's line
     in prev..ship, built side by side (the later one's tip doesn't hold the earlier one's) and touching the same app file.
     Returns [(merge, merge, shared files)], each merge (name, index, merge commit, first parent, tip, files); empty for a
     single-branch release, or branches on different files, which owe no ship tripwire."""
@@ -1106,7 +1110,10 @@ if __name__ == '__main__':
     if not os.path.exists(os.path.join(REPO, todconfig.NAME)):
         print(f'== no {todconfig.NAME} at {REPO}: every value is a default (python3 {CFG.inst("tools/harness/todconfig.py")} prints them)')
     hooks = git('config', '--get', 'core.hooksPath')
-    if hooks.rstrip('/') != CFG.inst('tools/hooks') and os.path.realpath(os.path.join(REPO, hooks or '.git/hooks')) != os.path.realpath(os.path.join(REPO, CFG.inst('tools/hooks'))):
+    tod_itself = not CFG.install and not os.path.exists(os.path.join(REPO, todconfig.NAME)) and os.path.exists(os.path.join(REPO, 'tools', 'adopt.py'))
+    if tod_itself:
+        pass   # a clone of Tod itself installs no hook (CONTRIBUTING.md): nothing there to guard
+    elif hooks.rstrip('/') != CFG.inst('tools/hooks') and os.path.realpath(os.path.join(REPO, hooks or '.git/hooks')) != os.path.realpath(os.path.join(REPO, CFG.inst('tools/hooks'))):
         try:
             with open(os.path.join(REPO, git('rev-parse', '--git-path', 'hooks') if not hooks else hooks, 'pre-commit'), encoding='utf-8', errors='replace') as f:
                 called = CFG.inst('tools/hooks/pre-commit') in f.read()
