@@ -1,0 +1,30 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: git identity for the stand-in repositories
+        run: |
+          git config --global user.email "ci@example.invalid"
+          git config --global user.name "ci"
+          git config --global init.defaultBranch main
+      - name: unit tests (python)
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: unit tests (node)
+        run: node --test tests/*.test.mjs
+      - name: smoke test (adopt into an empty repository)
+        run: python3 -m unittest discover -s tests -p 'smoke_*.py'
+      - name: self-test
+        run: python3 tools/harness/selftest.py

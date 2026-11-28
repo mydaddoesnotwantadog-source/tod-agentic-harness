@@ -1,0 +1,47 @@
+# Tod
+
+> Tod is an agentic development harness for Claude Code: rules, templates and small standard-library scripts for building software with AI coding agents as a small team. It is for a person or small team running long, partly unattended multi-agent work on a real product, where a green test suite is not enough.
+
+One coordinating session (Tod) writes briefs and starts helper sessions (`<Job>Tod`), each on its own machine and branch; subagents review and measure. Every new rule goes behind a switch, so a comparison against the shipped version can isolate it. Verification tiers are sized to each diff's shape and reach (`tier.py`): a cheap second-model tripwire, one independent reviewer, and a pre-ship review before each release. A handoff document that a pre-commit hook checks against git survives context compaction; a lane check runs at every heartbeat; a harness change log with a self-test undoes a harness change that broke it. Python 3.9+, Node 18+, git. MIT licensed.
+
+## Start here
+
+- [README](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/README.md): what Tod is, the loop, what each check caught, how to adopt it
+- [AGENTS.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/AGENTS.md): exact steps for a coding agent adopting Tod in a repository, running sessions, upgrading
+- [Case study](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/docs/case-study.md): where Tod came from, with the measured record of each check
+- [tools/adopt.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/adopt.py): copies Tod into a repository, writes the starting files, installs the hook; overwrites nothing
+
+## Docs
+
+- [Playbook](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/docs/playbook.md): the rules: process by risk, the step loop, the comparison harness, running agents, the red team
+- [Config](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/docs/config.md): every key in tod.config.json, its default and which tool reads it
+- [Heartbeat](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/docs/heartbeat.md): what the coordinating session does at every wake-up
+- [Lessons](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/docs/lessons.md): the mistakes that became checks, scripts and rules
+
+## Templates
+
+- [templates/CLAUDE.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/templates/CLAUDE.md): the rules every session loads, with slots for project facts
+- [templates/TOD.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/templates/TOD.md): the coordinating session's own rules
+- [templates/HANDOFF.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/templates/HANDOFF.md): the state document that survives context compaction
+- [templates/briefs/gate.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/templates/briefs/gate.md): the standing gate brief; the other helper briefs (builder, measure, docs, harness) sit beside it
+
+## Tools
+
+- [tools/tod/lanes.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/lanes.py): the lane check: free lanes, stalled helpers, a stale handoff, reviews owed
+- [tools/tod/tier.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/tier.py): reads a diff and prints the verification it owes, with what fired each trigger
+- [tools/tod/brief.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/brief.py): writes a helper's brief with every fixed line and prints its start prompt
+- [tools/tod/tally.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/tally.py): each check's runs and catches, from the reports' CHECKS lines and the tripwire log
+- [tools/tod/tod_event.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/tod_event.py): the coordinator's bookkeeping for a helper's done line, in one call
+- [tools/harness/hlog.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/harness/hlog.py): the harness change log: log before changing, protect the core, heal
+- [examples/switches.mjs](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/examples/switches.mjs): the switch registry, runnable in miniature, beside the comparison against the shipped version
+
+## Optional
+
+- [prompts/tripwire.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/prompts/tripwire.md): the tripwire prompt: a cheap second read of a diff by another model
+- [workflows/step-build.js](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/workflows/step-build.js): the workflow template for one risky step; `step-fix.js` (its fix round) and `preship.js` (the pre-ship review) sit beside it
+- [templates/heartbeat-prompt.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/templates/heartbeat-prompt.md): the scheduled heartbeat's prompt
+- [templates/compact-prompt.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/templates/compact-prompt.md): the summary instructions for a context compaction
+- [tools/tod/assemble_merge.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/assemble_merge.py): one release-assembly merge per call
+- [tools/tod/compact_digest.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/tod/compact_digest.py): what to carry through a compaction
+- [tools/harness/selftest.py](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/tools/harness/selftest.py): is the harness working
+- [CONTRIBUTING.md](https://raw.githubusercontent.com/mydaddoesnotwantadog-source/tod-agentic-harness/main/CONTRIBUTING.md): reporting a missed check, running the tests

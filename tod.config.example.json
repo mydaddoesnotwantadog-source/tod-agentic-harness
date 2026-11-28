@@ -1,0 +1,26 @@
+{
+  "_": "Tod's project values (docs/config.md lists every key and its default). Keys starting with _ are ignored.",
+  "working_branch": "main",
+  "ship_branch": "main",
+  "side_branch_prefix": "tod/",
+  "scratch": ".scratch/tod",
+  "handoff": ".scratch/HANDOFF.md",
+  "builder_lanes": 4,
+  "heartbeat": { "cron": "7 * * * *", "handoff_stale_minutes": 75 },
+  "models": { "coordinator": "fable", "helper": "default", "helper_large": "fable", "tripwire": "sonnet", "pre_ship_review": "fable" },
+  "app_files": ["src/"],
+  "version": { "file": "package.json", "key": "version" },
+  "commands": { "install": "npm ci", "test": "npm test", "e2e": "", "compare": "", "compare_quick": "", "ship": "", "harness_tests": "" },
+  "tier": {
+    "tests": "tests/",
+    "e2e": "tests/e2e",
+    "rig": [],
+    "registry": null,
+    "config_file": null,
+    "switch_files": [],
+    "layout_files": [],
+    "markup": [],
+    "main_screen": null,
+    "stamp": null
+  }
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Tod's write-time check (docs/playbook.md §4, Self-check). Read-only: git and files, no network.
+# Install once per checkout: git config core.hooksPath <tod>/tools/hooks   (<tod>: the folder Tod was copied to)
+TOD="$(cd "$(dirname "$0")/../.." && pwd)"
+# The handoff, when it is being committed: its claims against git, its stamp against the clock.
+python3 "$TOD/tools/tod/lanes.py" --check-handoff --if-staged || {
+    echo "Commit refused: fix the handoff (rewrite its Last updated and Production lines: adopt.py <repo> --restamp does both)." >&2; exit 1; }
+# The harness change log: a harness change is logged before it's made; the core only with the owner.
+python3 "$TOD/tools/harness/hlog.py" check-staged || exit 1
+exit 0
